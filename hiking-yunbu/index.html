@@ -285,9 +285,9 @@ function trailDir(s){const a=trailAt(s-6),b=trailAt(s+6);const dx=b.x-a.x,dn=b.n
 function officialKm(s){for(let i=0;i<WPS.length-1;i++){const a=WPS[i],b=WPS[i+1];if(s<=b.s||i===WPS.length-2){const u=b.s>a.s?Math.max(0,Math.min(1,(s-a.s)/(b.s-a.s))):0;return a.km+(b.km-a.km)*u;}}return 0;}
 // 步道最近點（空間格）
 const CELL=40,tgrid=new Map();
-TR.forEach((p,i)=>{const k=Math.floor(p.x/CELL)+','+Math.floor(p.n/CELL);(tgrid.get(k)||tgrid.set(k,[]).get(k)).push(i);});
+TR.forEach((p,i)=>{const k=(Math.floor(p.x/CELL)+9999)*20000+Math.floor(p.n/CELL)+9999;(tgrid.get(k)||tgrid.set(k,[]).get(k)).push(i);});
 function nearestTrail(x,n,r=3){let best=1e9,bi=-1;const cx=Math.floor(x/CELL),cn=Math.floor(n/CELL);
-  for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const l=tgrid.get((cx+a)+','+(cn+b));if(!l)continue;for(const i of l){const d=(TR[i].x-x)**2+(TR[i].n-n)**2;if(d<best){best=d;bi=i;}}}
+  for(let a=-r;a<=r;a++)for(let b=-r;b<=r;b++){const l=tgrid.get((cx+a+9999)*20000+cn+b+9999);if(!l)continue;for(const i of l){const d=(TR[i].x-x)**2+(TR[i].n-n)**2;if(d<best){best=d;bi=i;}}}
   return{d:Math.sqrt(best),i:bi};}
 
 /* ===== 亂數 ===== */
@@ -344,6 +344,12 @@ vec3 ledgeCol(vec2 g,float dd,float side){float f1=smoothstep(34.,9.,dd)*smooths
  if(uRQ>.5&&f1>0.){vec3 B=fac(w*vec2(6.3,8.1)+n3*.10+5.);tone*=mix(1.,.90+.20*B.x,f1)*mix(1.,.80+.40*gn(g*vec2(19.,24.)),f1);ck=max(ck,(1.-smoothstep(.0,.035,B.y))*smoothstep(.52,.68,n1*.5+n3*.5)*f1*.4);rkH+=B.z*.010*f1;}
  tone*=mix(1.,.74+.30*gn(g*37.)+.24*gn(g*83.),f2);float br=smoothstep(.42,.72,gn(g*1.1+13.)*.6+n2*.25+.24*side),ru=smoothstep(.62,.80,gn(g*2.3+41.)*.7+n3*.3);
  vec3 c=mix(vec3(.505,.485,.455)*(1.+.22*side),vec3(.50,.42,.35),br*(.45+.40*side));c=mix(c,vec3(.52,.375,.265),ru*.45);c=mix(c,vec3(.61,.595,.565),smoothstep(.66,.9,n2)*(1.-side)*.4);return mix(c*tone,vec3(.09,.075,.065),ck);}
+${R.lava?`vec3 lavCol(vec3 P,vec2 q,float dd){float f1=smoothstep(34.,8.,dd),f2=smoothstep(12.,2.5,dd);float n0=gn(q*.7),n1=gn(q*2.3+n0*2.),n2=gn(q*6.1+n1*1.4+3.),n3=gn(q*15.+n2*1.5),n4=gn(q*41.+n3);
+ // 流紋般的皺褶、氣孔
+ float wr=1.-abs(2.*gn(vec2(q.x*2.1+n1*1.6,q.y*5.2+n0*3.)+20.)-1.),pit=smoothstep(.60,.85,gn(q*58.+n3*3.+7.))*f2;
+ float tone=mix(1.,.80+.40*n1,mix(.6,1.,f1))*mix(1.,.80+.40*n2,f1)*mix(1.,.74+.52*n3,f1)*mix(1.,.74+.52*n4,f2)*(1.-.20*pit)*mix(1.,.90+.18*wr,f1);
+ rkH+=(n2*.040+wr*.020)*f1+(n3*.020+n4*.008-pit*.010)*f2;
+ vec3 c=mix(vec3(.66,.585,.52),vec3(.86,.79,.715),smoothstep(.25,.8,n1*.55+n0*.45));c=mix(c,vec3(.78,.53,.42),smoothstep(.56,.80,gn(q*.45+11.)*.7+n2*.3)*.5);return c*tone*1.12;}`:''}
 vec3 rubCol(vec2 q,float dd,float k){float rp=rkP,re=min(rkP,1.5*sqrt(length(dFdx(vWP))*length(dFdy(vWP))));rkP=re;float f1=smoothstep(140.,60.,dd)*smoothstep(.17,.06,re),f2=smoothstep(42.,16.,dd)*smoothstep(.07,.022,re),f3=smoothstep(12.,4.,dd)*smoothstep(.021,.008,rkP);
  float pile=gn(q*.8+5.)*.6+gn(q*.27)*.4,lane=rkL<0.?rkT*smoothstep(.25,.6,gn(q*.55+31.)):smoothstep(.46,.24,rkL+(gn(q*1.3+31.)-.5)*.30),edge=rkL<0.?0.:smoothstep(.30,.50,rkL+(gn(q*2.1+7.)-.5)*.24);
  // 細砂礫
@@ -356,10 +362,11 @@ vec3 rubCol(vec2 q,float dd,float k){float rp=rkP,re=min(rkP,1.5*sqrt(length(dFd
  tone*=1.-.15*lane;rkP=rp;float wv=gn(q*.23)*.6+gn(q*.05+3.)*.4;vec3 c=mix(${c1},${c0},smoothstep(.25,.65,wv)*(1.-.45*rkT));c=mix(c,${c2},rust*.55);c=mix(c,vec3(dot(c,vec3(.36)))*vec3(1.,1.01,1.02),gry*.6);c=mix(c,vec3(dot(c,vec3(.34)))*vec3(1.03,1.,.97),.28*rkT);return c*tone*(1.18+.06*rkT)*mix(vec3(1.),vec3(1.06,1.,.92),rkT);}
 float gn(vec2 p){`)
   .replace('float cov=0.;',`{float dd=distance(vWP,cameraPosition);rkP=length(fwidth(vWP));vec3 N0=normalize(vWN);vec3 an=abs(N0);vec2 q=an.y>.5?vWP.xz:(an.x>an.z?vWP.zy:vWP.xy);float lum=dot(vColor,vec3(.333));
-${mode==='rock'?`rkA=1.;float toe=smoothstep(.10,.18,1.-vColor.b/max(.001,vColor.r)),rb=max(smoothstep(.60,.80,an.y+(gn(vWP.xz*.6)-.5)*.3)*.9,toe*smoothstep(.45,.64,an.y))*(1.-uLedge);${VOLC?'rb=.62+.38*rb;':''}vec3 rc=vec3(0.);if(rb<.97){if(uLedge>.5){vec2 g=an.y>.6?vec2(vWP.x*.8+vWP.z*.6,vWP.z*.8-vWP.x*.6):vec2((an.x>an.z?vWP.z:vWP.x),vWP.y*1.15+(an.x>an.z?vWP.x:vWP.z)*.35);rc=ledgeCol(g,dd,1.-smoothstep(.45,.7,an.y));}else rc=rockCol(vWP,N0,dd);rkH*=1.-rb;}if(rb>0.)rc=mix(rc,rubCol(vWP.xz,dd,rb),min(1.,rb*1.03));diffuseColor.rgb=rc*mix(vColor,vColor.rrr,toe)*1.9${VOLC?'*vec3(.97,.89,.81)':''};`
+${mode==='lava'?`rkA=1.;float gq=smoothstep(.35,.75,vGr+(gn(vWP.xz*2.7)-.5)*.6)*smoothstep(.45,.75,an.y);q=an.y>.62?vWP.xz:an.x>an.z?vWP.zy+7.:vWP.xy+13.;vec3 rc=lavCol(vWP,q,dd)*vColor;if(gq>0.){float kh=rkH;rc=mix(rc,rubCol(vWP.xz,dd,1.)*vColor*vec3(1.45,1.28,1.16),gq);rkH=mix(kh,rkH,gq);}diffuseColor.rgb=rc;`
+ :mode==='rock'?`rkA=1.;float toe=smoothstep(.10,.18,1.-vColor.b/max(.001,vColor.r)),rb=max(smoothstep(.60,.80,an.y+(gn(vWP.xz*.6)-.5)*.3)*.9,toe*smoothstep(.45,.64,an.y))*(1.-uLedge);${VOLC?'rb=.62+.38*rb;':''}vec3 rc=vec3(0.);if(rb<.97){if(uLedge>.5){vec2 g=an.y>.6?vec2(vWP.x*.8+vWP.z*.6,vWP.z*.8-vWP.x*.6):vec2((an.x>an.z?vWP.z:vWP.x),vWP.y*1.15+(an.x>an.z?vWP.x:vWP.z)*.35);rc=ledgeCol(g,dd,1.-smoothstep(.45,.7,an.y));}else rc=rockCol(vWP,N0,dd);rkH*=1.-rb;}if(rb>0.)rc=mix(rc,rubCol(vWP.xz,dd,rb),min(1.,rb*1.03));diffuseColor.rgb=rc*mix(vColor,vColor.rrr,toe)*1.9${VOLC?'*vec3(.97,.89,.81)':''};`
  :mode==='trail'?`rkA=smoothstep(${lo},${lo}+70.,vWP.y);${VOLC?'':R.rubble?'rkA*=max(smoothstep(.3,.8,vEdge+(gn(q*4.3)-.5)*.7),smoothstep(.26,.19,(vColor.r-vColor.b)/max(.01,vColor.r))*smoothstep(.2,.3,vColor.r));':''}if(rkA>0.){rkT=1.;diffuseColor.rgb=mix(diffuseColor.rgb,rubCol(q,dd,.8)*(.55+.9*lum)${VOLC?'*mix(vec3(1.),vColor/max(.05,lum),.35)*vec3(.92,.87,.80)':R.rubble?'*mix(vec3(1.),vColor/max(.05,lum),.4)':''},rkA*.94);}`
  :`rkA=smoothstep(${lo},${lo}+90.,vWP.y+(gn(vWP.xz*.03)-.5)*90.);if(rkA>0.){float st=smoothstep(.84,.70,an.y+(gn(vWP.xz*.07)-.5)*.22);float bare=${VOLC?'smoothstep(-.012,.02,vColor.r-vColor.g)':R.rubble?'smoothstep(.26,.19,(vColor.r-vColor.b)/max(.01,vColor.r))':'smoothstep(.0,.05,vColor.r-vColor.g+.012)'};vec3 rc=vec3(0.);${VOLC?'st=0.;':''}if(st<1.)rc=rubCol(q,dd,1.-st)*(1.-st);${VOLC?'rc*=mix(vec3(1.),vColor/max(.03,lum),.42)*vec3(.82,.765,.70);':''}if(st>0.)rc+=rockCol(vWP,N0,dd)*st;diffuseColor.rgb=mix(diffuseColor.rgb,rc*(.62+.8*lum),rkA*mix(${R.rubble?'.0':'.35'},1.,bare));${R.rubble?'rkA*=bare;':''}${R.turf?'if(bare<1.&&vWP.y>'+[].concat(R.turf)[0].h[0].toFixed(1)+'){float md=smoothstep(900.,90.,dd)*smoothstep(4.,30.,dd)*(1.-bare);float mm=gn(vWP.xz*.83)*.45+gn(vWP.xz*2.1)*.3+gn(vWP.xz*.31)*.25;float px=smoothstep(1.2,.25,rkP);diffuseColor.rgb*=1.-.36*(1.-bare)*smoothstep(48.,10.,dd);diffuseColor.rgb*=mix(1.,.68+.62*smoothstep(.18,.85,mm),md*mix(.45,1.,px));float sh2=smoothstep(.80,.88,gn(vWP.xz*.42+40.)*.7+gn(vWP.xz*1.3)*.3);diffuseColor.rgb*=1.-.45*sh2*md;}':''}}`}}
-float cov=0.;`)
+${mode==='ground'?CRATER:''}float cov=0.;`)
   // 裂縫與石塊邊緣的明暗（凹凸）
   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);float lx=length(sx),ly=length(sy),hx=clamp(dFdx(rkH),-.9*lx,.9*lx),hy=clamp(dFdy(rkH),-.9*ly,.9*ly);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(hx*r1+hy*r2);vec3 pn=normalize(abs(dt)*normal-gr*rkA*uRQ);if(abs(dt)>1e-9)normal=normalize(mix(normal,pn,.85));}`);}
@@ -374,10 +381,16 @@ float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i)
 {float dd=distance(vWP,cameraPosition),k=smoothstep(26.,4.,dd);vec2 p=vWP.xz+vWP.y*vec2(.7,-.4);diffuseColor.rgb*=mix(1.,(.86+.28*gn(p*6.))*(.80+.40*gn(p*31.))*(.74+.52*gn(p*73.)),k)*(.84+.32*gn(p*3.1));
 float cov=0.;if(uSnow>0.)cov=clamp(uSnow*1.35-.3+(gn(p*1.9)-.5)*.6,0.,1.)*smoothstep(.45,.8,vWN.y)*smoothstep(uSnowLine-140.,uSnowLine+60.,vWP.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.93,.97),cov);diffuseColor.rgb*=1.-.3*uWet*(1.-cov);}`);};return m;}
 const CRATER=(()=>{const k=R.eco&&R.eco.cone&&R.eco.cone.crater;if(!k)return'';const o=D.origin,x=(k.c[1]-o[0])*111320*Math.cos(o[1]*Math.PI/180),z=-(k.c[0]-o[1])*110574;
-  return `{vec2 cz=vec2(${x.toFixed(1)},${z.toFixed(1)});float cq=distance(p,cz),cw=(1.-smoothstep(${(k.r*0.86).toFixed(1)},${(k.r*1.1).toFixed(1)},cq))*smoothstep(.93,.75,vWN.y);if(cw>0.){float y=vWP.y+(gn(p*.013)-.5)*22.+(gn(p*.06)-.5)*5.;float s1=gn(vec2(y*.16,3.)),s2=gn(vec2(y*.55,p.x*.01+7.)),s3=gn(vec2(atan(p.y-cz.y,p.x-cz.x)*38.,y*.02));
-  vec3 cc=mix(vec3(.36,.29,.24),vec3(.58,.51,.42),smoothstep(.25,.75,s1*.6+gn(p*.02)*.4));cc=mix(cc,vec3(.40,.21,.155),smoothstep(.66,.84,gn(vec2(y*.07,20.)))*.6);cc*=.80+.36*s2;cc*=.70+.62*s3;cc*=.82+.36*gn(vec2(dot(p,vec2(.5,.5)),y)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,cc,cw*.85);
-  float sn=smoothstep(.62,.72,gn(p*.024+4.))*smoothstep(3680.,3640.,vWP.y)*step(${z.toFixed(1)}+40.,p.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.89,.92),sn*cw);}}
-`;})();
+  return `{vec2 cz=vec2(${x.toFixed(1)},${z.toFixed(1)});float cq=distance(p,cz),cw=(1.-smoothstep(${(k.r*0.94).toFixed(1)},${(k.r*1.04).toFixed(1)},cq));vec3 cn=normalize(vWN);vec2 dr=normalize(p-cz);cw*=smoothstep(.0,.22,dot(cn.xz,-dr)+smoothstep(3650.,3620.,vWP.y));float ny=cn.y,st=smoothstep(.88,.70,ny);cw*=max(st*smoothstep(3790.,3760.,vWP.y),smoothstep(3662.,3632.,vWP.y)*.85);if(cw>0.){float th=atan(p.y-cz.y,p.x-cz.x)*230.,y=vWP.y;float g1=gn(p*.021+5.),g2=gn(vec2(th*.09,y*.05)),g3=gn(vec2(th*(.16+.10*g1)+g2*2.4,y*.045+3.)),g4=gn(vec2(th*.55+g3*3.,y*.13+g1*3.)),g5=gn(vec2(th*.5,y*1.1+g2*5.));
+  vec3 cc=mix(vec3(.36,.30,.24),vec3(.58,.495,.385),smoothstep(.25,.72,g1*.55+g2*.45));cc=mix(cc,vec3(.47,.35,.21),smoothstep(.60,.80,g2*.6+gn(p*.05+9.)*.4)*.5);cc=mix(cc,vec3(.36,.18,.125),smoothstep(.66,.82,gn(vec2(th*.05,y*.045+30.)))*.6);
+  float g6=gn(vec2(th*3.1+g4*2.,y*.9)),g7=gn(vec2(p.x+p.y,y)*1.7);cc*=(.78+.44*g3)*(.82+.36*g4)*(.88+.24*g5)*(.84+.32*g6)*(.86+.28*g7);
+  // 火口緣正下方的暗色直節理
+  float band=smoothstep(3652.,3664.,y+(g1-.5)*20.)*smoothstep(3699.,3688.,y)*smoothstep(.72,.45,ny);vec3 dk=mix(vec3(.225,.185,.155),vec3(.42,.35,.27),smoothstep(.45,.85,g3*.5+g4*.5))*(.65+.7*g4);cc=mix(cc,dk,band*(.55+.4*smoothstep(.3,.6,g1)));
+  // 崖腳和火口底：灰褐碎石
+  float fl=smoothstep(.74,.86,ny);cc=mix(cc,mix(vec3(.31,.25,.205),vec3(.44,.36,.285),g1)*(.75+.5*gn(p*.31))*(.8+.4*gn(p*1.3)),fl);
+  diffuseColor.rgb=mix(diffuseColor.rgb,cc,cw*.94);rkA*=1.-cw;
+  // 殘雪：背陽的西南側岩壁，順著溝槽往下拖
+  float sh=smoothstep(.1,.75,dot(dr,vec2(-.80,.60)));float sn=smoothstep(.55,.62,gn(vec2(th*.045+y*.014,y*.019+2.))*.70+gn(p*.06)*.30+sh*.06)*sh*smoothstep(3772.,3750.,y)*smoothstep(3546.,3566.,y)*smoothstep(.22,.36,ny)*smoothstep(.97,.90,ny);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.60,.61,.62)*(.84+.2*g4)*(.9+.2*g7),sn*cw*.92);}}\n`;})();
 const FTOP=R.forestTop||[3420,3590];
 function groundMat(opts,fine,scree,trail,rock){const m=new THREE.MeshLambertMaterial(opts);
   m.onBeforeCompile=sh=>{sh.uniforms.uFine={value:fine};sh.uniforms.uScree={value:scree?1:0};sh.uniforms.uTrod={value:trail?0.5:1};sh.uniforms.uDet={value:R.fine?(trail?1:0.8):0};sh.uniforms.uLedge={value:rock==='ledge'?1:0};Object.assign(sh.uniforms,WXU);
@@ -394,9 +407,9 @@ if(uDet>0.){float dd=distance(vWP,cameraPosition),k1=smoothstep(34.,3.,dd)*uDet,
 diffuseColor.rgb*=mix(1.,0.74+0.52*(g1*0.45+g2*0.55),k1);diffuseColor.rgb*=mix(1.,0.78+0.44*g3,k2);diffuseColor.rgb+=vec3(0.06,0.057,0.05)*smoothstep(0.68,0.88,g2)*k1;
 float fk=smoothstep(70.,260.,dd)*smoothstep(${FTOP[1]}.,${FTOP[0]}.,vWP.y)*smoothstep(1300.,1900.,vWP.y);if(fk>0.){float fa=smoothstep(3500.,900.,dd),tn=gn(p*0.11)*0.5+gn(p*0.27+9.)*0.5;float tk=mix(0.62,0.34+0.62*smoothstep(0.3,0.75,tn),fa);diffuseColor.rgb=mix(diffuseColor.rgb,${R.farGreen||'vec3(0.255,0.33,0.215)'}*(0.75+0.6*c)*tk*1.75,fk*0.8);}}
 if(uScree>0.){float sc=smoothstep(3380.,3560.,vWP.y)*smoothstep(90.,4.,distance(vWP,cameraPosition));float bb=uDet>0.?gn(p*7.3)*0.45+gn(p*19.+3.)*0.55:gn(p*4.6)*0.5+gn(p*11.3+3.)*0.5;diffuseColor.rgb*=uDet>0.?mix(1.,0.8+0.4*smoothstep(0.3,0.75,bb),sc):mix(1.,0.62+0.8*smoothstep(0.32,0.78,bb),sc*0.9);}diffuseColor.rgb*=vec3(1.+0.12*(c-.5),1.+0.05*(b-.5),1.-0.1*(c-.5));
-${CRATER}float cov=0.;if(uSnow>0.){float up=smoothstep(0.45,0.8,abs(vWN.y));float alt=smoothstep(uSnowLine-140.,uSnowLine+60.,vWP.y);float nn=gn(p*0.35)*0.55+gn(p*1.9)*0.45;
+float cov=0.;if(uSnow>0.){float up=smoothstep(0.45,0.8,abs(vWN.y));float alt=smoothstep(uSnowLine-140.,uSnowLine+60.,vWP.y);float nn=gn(p*0.35)*0.55+gn(p*1.9)*0.45;
 cov=clamp(uSnow*1.35-0.3+(nn-0.5)*0.8,0.,1.)*up*alt*uTrod;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.9,0.93,0.97)*(0.92+0.1*a),cov);}
-diffuseColor.rgb*=1.-0.3*uWet*(1.-cov);}`);if(R.crag||R.rubble){rockShader(sh,rock?'rock':trail?'trail':'ground');if(trail==='lane'){sh.vertexShader=sh.vertexShader.replace('varying vec3 vWP;','attribute float lane;varying float vLane;varying vec3 vWP;').replace('vWP=(modelMatrix','vLane=lane;vWP=(modelMatrix');sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vWP;','varying float vLane;varying vec3 vWP;').replace('{rkT=1.;','{rkT=1.;rkL=vLane;');}}};
+diffuseColor.rgb*=1.-0.3*uWet*(1.-cov);}`);if(R.crag||R.rubble){rockShader(sh,rock==='lava'?'lava':rock?'rock':trail?'trail':'ground');if(rock==='lava'){sh.vertexShader=sh.vertexShader.replace('varying vec3 vWP;','attribute float gr;varying float vGr;varying vec3 vWP;').replace('vWP=(modelMatrix','vGr=gr;vWP=(modelMatrix');sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vWP;','varying float vGr;varying vec3 vWP;');}if(trail==='lane'){sh.vertexShader=sh.vertexShader.replace('varying vec3 vWP;','attribute float lane;varying float vLane;varying vec3 vWP;').replace('vWP=(modelMatrix','vLane=lane;vWP=(modelMatrix');sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vWP;','varying float vLane;varying vec3 vWP;').replace('{rkT=1.;','{rkT=1.;rkL=vLane;');}}};
   if(R.crag||R.rubble)m.extensions={derivatives:true};if(R.rubble&&trail===true){const o=m.onBeforeCompile;m.onBeforeCompile=sh=>{o(sh);sh.vertexShader=sh.vertexShader.replace('varying vec3 vWP;','attribute float edge;varying float vEdge;varying vec3 vWP;').replace('vWP=(modelMatrix','vEdge=edge;vWP=(modelMatrix');sh.fragmentShader=sh.fragmentShader.replace('varying vec3 vWP;','varying float vEdge;varying vec3 vWP;');};}return m;}
 /* 地形顏色 */
 const C=h=>new THREE.Color(h);
@@ -485,8 +498,20 @@ for(const b of (R.yama||[])){const s=kmToS(b.k),m=b.L/2,a=trailAt(s-m),z=trailAt
   const e=Math.max(hl,dn,up)*1.45+bl;H=(x,n)=>{const h=Hb(x,n);if(x<cx-e||x>cx+e||n<cn-e||n>cn+e)return h;const q=sd(x,n);if(q>=bl)return h;const r=A(x,n)[1],w=r<-dn+0.2?sst01(0,1.7,q):sst01(0,bl,q);return L+(h-L)*w;};
   SURF.push({at:(x,n)=>{if(x<cx-e||x>cx+e||n<cn-e||n>cn+e)return 0;const q=sd(x,n);return q>3?0:1-sst01(-0.6,1.6,q);},col:(x,n,h,o)=>o.setHex(b.pave||0x5e5650).multiplyScalar(0.85+0.3*snoise(x*0.9,n*0.9))});BASINS.push({flat:1,sd,L,bx:[cx-e,cx+e,cn-e,cn+e],b:{},e:0,b2:bl,hit:()=>false,cx,cn});
   YAMA.push({b,L,cx,cn,tx,tn,ux,un,dn,up,hl,sd});}
-if(R.craterCliff){const b=R.craterCliff,c=polyXN([b.c])[0],Hb=H,T=b.step||15;H=(x,n)=>{const h=Hb(x,n),q=Math.hypot(x-c[0],n-c[1]);if(q>=b.r)return h;const nt=nearestTrail(x,n,2),w=(1-sst01(b.r*0.8,b.r,q))*(nt.i<0?1:sst01(14,40,nt.d));if(w<=0)return h;const e=6,sl=Math.hypot(Hb(x+e,n)-Hb(x-e,n),Hb(x,n+e)-Hb(x,n-e))/(2*e),o=(snoise(x*0.02,n*0.02)-0.5)*26+(snoise(x*0.09,n*0.09)-0.5)*7,y=(h+o)/T,i=Math.floor(y),f=y-i,k=(i+(f<0.55?f*0.5:0.275+(f-0.55)*1.611))*T-o,g=(1-Math.abs(2*snoise(x*0.045+3,n*0.045)-1))*5;return h+(k-h-g*0.5)*w*sst01(0.25,0.6,sl);};
-  BASINS.push({flat:1,sd:(x,n)=>Math.hypot(x-c[0],n-c[1])-b.r,L:0,bx:[c[0]-b.r-9,c[0]+b.r+9,c[1]-b.r-9,c[1]+b.r+9],b:{},e:0,b2:0,hit:()=>false,cx:c[0],cn:c[1]});}
+if(R.craterCliff){const b=R.craterCliff,c=polyXN([b.c])[0],Hb=H,N=360,RT=new Float32Array(N),PK=b.peak?polyXN([b.peak])[0]:null,pa=PK?Math.atan2(PK[1]-c[1],PK[0]-c[0]):0,pk=th=>PK?sst01(0.80,0.95,Math.cos(th-pa)):0,D0=DET.a.slice(),raw=(x,n)=>{const a=DET.a;DET.a=D0;const h=gridH(DET,x,n);DET.a=a;return h;};
+  // 每個方位找火口緣：由內往外第一次高過 lip 的地方，離步道至少 keep 公尺
+  for(let k=0;k<N;k++){const a=k/N*6.28318,u=Math.cos(a),v=Math.sin(a);let r=60;for(;r<b.r;r+=2){const x=c[0]+u*r,n=c[1]+v*r;if(raw(x,n)>=b.lip+pk(a)*(b.up||0))break;const nt=nearestTrail(x,n,2);if(nt.i>=0&&nt.d<(b.keep||34))break;}RT[k]=r;}
+  for(let it=0;it<3;it++){const q=RT.slice();for(let k=0;k<N;k++)RT[k]=(q[(k+N-2)%N]+q[(k+N-1)%N]*2+q[k]*2+q[(k+1)%N]*2+q[(k+2)%N])/8;}
+  const rim=(th)=>{const f=((th/6.28318)%1+1)%1*N,i=Math.floor(f)%N,u=f-Math.floor(f);return RT[i]*(1-u)+RT[(i+1)%N]*u;};let CD=0;
+  // 崖緣有凹有凸：大的岩稜和小的缺口
+  const edge=(x,n)=>{const dx=x-c[0],dn=n-c[1],r=Math.hypot(dx,dn),th=Math.atan2(dn,dx),rr=rim(th),q=1-sst01(4,34,rr-r-8),w=(1-Math.abs(2*snoise(th*7+9,2.3)-1))*15+((snoise(th*26,5.1)-0.5)*9+(snoise(th*41+n*0.02,8.7)-0.5)*3.5)*q+(snoise(x*0.03+7,n*0.03)-0.5)*14*(1-q);return CD=rr-w-r;};
+  const cut=(x,n,h)=>{const d=edge(x,n);if(d<=0)return h;const th=Math.atan2(n-c[1],x-c[0]),rr=rim(th),hr=raw(c[0]+Math.cos(th)*rr,c[1]+Math.sin(th)*rr),P=pk(th),v1=(20+snoise(th*9+3,1.1)*24)*(1-0.75*P),g=(1-Math.abs(2*snoise(th*15+4+snoise(x*0.02,n*0.02)*2.2,d*0.03)-1))*sst01(0.25,0.6,snoise(th*5+20,d*0.02)),nz=(snoise(x*0.06,n*0.06)-0.5);
+    // 直崖 → 窄階 → 陡壁（一階一階）→ 碎石坡
+    let f=d<5?v1*sst01(0,5,d):d<11?v1+(d-5)*0.45:v1+2.7+(d-11)*(1.75-0.8*P);f+=g*8*sst01(9,24,d)+nz*13*sst01(8,20,d)+(snoise(x*0.17,n*0.17)-0.5)*4*sst01(4,12,d);{const T=13,y=f/T+snoise(x*0.03,n*0.03)*1.6,i=Math.floor(y),q=y-i;f+=((i+(q<0.45?q*0.35:0.1575+(q-0.45)*1.5318))-y)*T*0.8*sst01(11,20,d);}
+    const foot=b.floor+0.62*Math.max(0,92-d)+nz*3+g*3*sst01(20,60,d);return Math.min(h,Math.max(hr-f,foot));};
+  {const a=DET.a,W=DET.w,i0=Math.max(1,Math.floor((c[0]-b.r-DET.x0)/DET.dx)),i1=Math.ceil((c[0]+b.r-DET.x0)/DET.dx),j0=Math.max(1,Math.floor((c[1]-b.r-DET.n0)/DET.dx)),j1=Math.ceil((c[1]+b.r-DET.n0)/DET.dx),nw=[];for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const x=DET.x0+i*DET.dx,n=DET.n0+j*DET.dx;if(Math.hypot(x-c[0],n-c[1])<b.r)nw.push([j*W+i,cut(x,n,D0[j*W+i])]);}for(const [k,v] of nw)a[k]=v;}
+  const IN=112;H=(x,n)=>{const q=Math.hypot(x-c[0],n-c[1]);if(q>=b.r+30)return Hb(x,n);const d=edge(x,n);if(d>IN)return Hb(x,n);const h=raw(x,n);return d<=0?h:cut(x,n,h);};
+  BASINS.push({flat:1,sd:(x,n)=>{const d=edge(x,n);return Math.max(-14-d,d-IN+16);},L:0,bx:[c[0]-b.r-20,c[0]+b.r+20,c[1]-b.r-20,c[1]+b.r+20],b:{},e:0,b2:0,hit:()=>false,cx:c[0],cn:c[1]});}
 for(const b of (R.bare||[])){const P=polyXN(b.poly);b.f=(x,n)=>{const d=polySD(P,x,n);return d>40?0:1-sst01(-9,5,d+(snoise(x*0.03,n*0.03)-0.5)*20+(snoise(x*0.11,n*0.11)-0.5)*9);};
   SURF.push({at:(x,n,h,sl)=>b.f(x,n)*Math.min(1,0.35+sl*0.9)*(0.8+0.2*snoise(x*0.06,n*0.06)),col:(x,n,h,o)=>{const v=snoise(x*0.045+7,n*0.012+h*0.02)*0.6+snoise(x*0.16,n*0.05)*0.4;return o.setHex(b.col).multiplyScalar(0.74+0.5*v);}});}
 const PADS=(R.pads||[]).map(q=>{const p=trailAt(kmToS(q.k)),d=trailDir(kmToS(q.k)),o=q.off||0;return Object.assign({x:p.x-d.n*o,n:p.n+d.x*o},q);});
@@ -538,18 +563,36 @@ if(R.trailCut){const CT=R.trailCut===true?{}:R.trailCut,H0=H,A=CT.flat||((R.trai
   TR.forEach(p=>{p.h=H(p.x,p.n);});}
 const detMesh=buildGrid(DET,false,CUTSKIP);scene.add(detMesh);
 const SLABS=[];
-let lavaAt=null;if(R.lava){const LV=R.lava.map(b=>({s0:kmToS(b.k[0]),s1:kmToS(b.k[1]),b})),H1=H,rid=(x,y)=>1-Math.abs(2*snoise(x,y)-1),BW=Math.max(...R.lava.map(b=>b.w));
-  const NR=new Set();TR.forEach(p=>{for(const l of LV)if(p.s>=l.s0&&p.s<=l.s1)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)NR.add((Math.floor(p.x/12)+a)*65536+Math.floor(p.n/12)+b);});
-  const amt=(x,n)=>{if(!NR.has(Math.floor(x/12)*65536+Math.floor(n/12)))return 0;const nt=nearestTrail(x,n,1);if(nt.i<0||nt.d>BW)return 0;const q=TR[nt.i].s,hw=R.lava[0].hw||0.95;let a=0;for(const l of LV){if(q<l.s0||q>l.s1||nt.d>l.b.w)continue;a=l.b.amp*sst01(l.s0,l.s0+16,q)*(1-sst01(l.s1-16,l.s1,q))*sst01(hw+0.05,hw+1.1+l.b.w*0.16,nt.d)*(1-sst01(l.b.w*0.7,l.b.w,nt.d+(snoise(x*0.2,n*0.2)-0.5)*3));}
-    if(a<=0.01)return 0;for(const Y of YAMA)if(Math.abs(x-Y.cx)<30&&Math.abs(n-Y.cn)<30)a*=sst01(0.3,3.5,Y.sd(x,n));return a;};
-  const bump=(x,n)=>{const u=x+(snoise(x*0.4,n*0.4)-0.5)*1.6,v=n+(snoise(x*0.4+9,n*0.4)-0.5)*1.6,r1=rid(u*0.21+3,v*0.21),r2=rid(u*0.55,v*0.55+7),r3=snoise(u*1.5,v*1.5+2);const h=r1*r1*0.62+r2*0.4+r3*0.2-0.22,q=Math.floor(h/0.24),f=h/0.24-q;return(q+(f<0.6?f*0.3:0.18+(f-0.6)*2.05))*0.24;};
-  lavaAt=(x,n)=>{const a=amt(x,n);return a<=0?0:a*Math.max(-0.1,bump(x,n));};H=(x,n)=>H1(x,n)+lavaAt(x,n);
-  const g=0.42,CH=60,cells=new Set();TR.forEach(p=>{for(const l of LV)if(p.s>=l.s0&&p.s<=l.s1)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)cells.add((Math.floor(p.x/(g*CH))+a)+','+(Math.floor(p.n/(g*CH))+b));});
-  const mt=groundMat({vertexColors:true,flatShading:true},1,false,false,true),c=new THREE.Color();
-  for(const key of cells){const [ci,cj]=key.split(',').map(Number),pos=[],col=[],idx=[],W=CH+1,A=new Float32Array(W*W),ok=new Int32Array(W*W).fill(-1);let any=false;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const v=amt((ci*CH+i)*g,(cj*CH+j)*g);A[j*W+i]=v;if(v>0.02)any=true;}if(!any)continue;
-    const vid=(i,j)=>{const k=j*W+i;if(ok[k]>=0)return ok[k];const x=(ci*CH+i)*g+(vnoise(ci*CH+i,cj*CH+j)-0.5)*g*0.6*(i&&j&&i<CH&&j<CH?1:0),n=(cj*CH+j)*g+(vnoise(ci*CH+i+7,cj*CH+j)-0.5)*g*0.6*(i&&j&&i<CH&&j<CH?1:0),a=amt(x,n),b=bump(x,n);pos.push(x,H1(x,n)+a*Math.max(-0.1,b)-(a<0.03?0.12:0)+0.03,-n);const m=snoise(x*0.09,n*0.09),k2=(0.62+0.75*Math.max(0,Math.min(1,b*1.25)))*(0.9+0.2*vnoise(i,j));c.setHex(LV[0].b.col[0]).lerp(eB.setHex(LV[0].b.col[1]),Math.max(0,Math.min(1,(m-0.35)*2.5))).lerp(eB.setHex(0x6e4436),Math.max(0,Math.min(0.75,(H1(x,n)-3300)/200))).multiplyScalar(k2);col.push(c.r,c.g,c.b);return ok[k]=pos.length/3-1;};
-    for(let j=0;j<CH;j++)for(let i=0;i<CH;i++){const k=j*W+i;if(Math.max(A[k],A[k+1],A[k+W],A[k+W+1])<0.02)continue;const a=vid(i,j),b=vid(i+1,j),d=vid(i,j+1),e=vid(i+1,j+1);if((i+j)&1)idx.push(a,b,e,a,e,d);else idx.push(a,b,d,b,e,d);}
-    if(!idx.length)continue;const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.setAttribute('color',new THREE.Float32BufferAttribute(col,3));ge.setIndex(idx);ge.computeVertexNormals();const ms=new THREE.Mesh(ge,mt);ms.name='lava';scene.add(ms);}}
+let lavaAt=null,lavaOver=null,lavaZone=null;const LVM=[];if(R.lava){const LV=R.lava.map(b=>({s0:kmToS(b.k[0]),s1:kmToS(b.k[1]),b})),H1=H,rid=(x,y)=>1-Math.abs(2*snoise(x,y)-1);
+  const NR=new Set();TR.forEach(p=>{for(const l of LV)if(p.s>=l.s0&&p.s<=l.s1)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)NR.add((Math.floor(p.x/8)+a)*65536+Math.floor(p.n/8)+b);});
+  // 某一點的岩場強度：LA 強度、LT 離路多近（1 在路上）、LL 哪一段
+  let LA=0,LT=0,LL=null,LD=0;const amt=(x,n)=>{LA=0;if(!NR.has(Math.floor(x/8)*65536+Math.floor(n/8)))return 0;const nt=nearestTrail(x,n,1);if(nt.i<0)return 0;const q=TR[nt.i].s,d=LD=nt.d;if(d>18)return 0;for(const l of LV){const b=l.b;if(q<l.s0||q>l.s1||d>b.w)continue;const hw=b.over?0:(b.hw||1.1);const a=sst01(l.s0,l.s0+12,q)*(1-sst01(l.s1-12,l.s1,q))*(b.over?1:sst01(hw,hw+1.6,d))*(d<b.w*0.62-1.5?1:1-sst01(b.w*0.62,b.w,d+(snoise(x*0.2,n*0.2)-0.5)*3));if(a>LA){LA=a;LL=b;LT=b.over?1-sst01(1.1,3.2,d):0;}}
+    if(LA<=0.01)return LA=0;for(const Y of YAMA)if(Math.abs(x-Y.cx)<30&&Math.abs(n-Y.cn)<30)LA*=sst01(0.3,3.5,Y.sd(x,n));return LA;};
+  // 不規則格子：最近的格心 VX,VN、到邊界多遠 VE、亂數 VR
+  let VX=0,VN=0,VE=0,VR=0,VI=0,VJ=0;const hs=(a,b,k)=>{let h=Math.imul(a,374761393)+Math.imul(b,668265263)+Math.imul(k,1274126177)|0;h=Math.imul(h^h>>>13,1103515245);h^=h>>>16;return (h>>>0)/4294967296;};const vor=(u,v,c,k)=>{const a=u/c,b=v/c,i=Math.floor(a),j=Math.floor(b);let d1=9,d2=9;for(let p=i-1;p<=i+1;p++)for(let q=j-1;q<=j+1;q++){const cx=p+0.12+hs(p,q,k)*0.76,cn=q+0.12+hs(p,q,k+31)*0.76,d=(cx-a)*(cx-a)+(cn-b)*(cn-b);if(d<d1){d2=d1;d1=d;VX=cx*c;VN=cn*c;VI=p;VJ=q;}else if(d<d2)d2=d;}VE=Math.sqrt(d2)-Math.sqrt(d1);VR=hs(VI,VJ,k+57);return Math.sqrt(d1);};
+  const HC=new Map(),hc=(k,x,n)=>{let v=HC.get(k);if(v===undefined)HC.set(k,v=H1(x,n));return v;};
+  let GR=0,AO=1;const rock=(x,n,h1,fine)=>{const t=LT,b=LL,A=(b.amp||1)*(1-t)+(b.on||0.42)*t,C=b.cell||1.3,w1=(snoise(x*0.6,n*0.6)-0.5)*0.9,w2=(snoise(x*0.6+8,n*0.6)-0.5)*0.9;
+    const d1=vor(x+w1,n+w2,C,3),x0=VX-w1,n0=VN-w2,r=VR,e=VE,tx=hs(VI,VJ,77)-0.5,tn=hs(VI,VJ,78)-0.5,h0=hc(VI*65536+VJ,VX,VN),st=b.step==null?0.75:b.step;
+    // 岩塊頂面比坡面平：一塊一階
+    let h=h0*st+h1*(1-st)+(r-0.42)*A+(tx*(x-x0)+tn*(n-n0))*(0.35+0.45*(1-t))-d1*d1*0.20*A;const cr=1-sst01(0,0.24,e);h-=cr*A*0.42;GR=Math.max(cr*0.75*sst01(0.35,0.7,snoise(x*0.31+4,n*0.31)),r<0.2?0.95:0);if(r<0.2)h+=(h1-A*0.28-h)*0.75;
+    if(t<1){const rg=rid(x*0.13+3,n*0.13);h+=(rg*rg*1.15-0.3)*(1-t)*(b.amp||1);}AO=1-0.42*cr+0.12*(r-0.5);
+    if(fine){vor(x+w2*0.7,n+w1*0.7,C*0.36,9);const c2=1-sst01(0,0.3,VE);h+=((VR-0.5)*0.20-c2*0.075)*(1-GR*0.7)+(vnoise(x*7.1,n*6.3)-0.5)*0.045;AO*=(1-0.26*c2)*(0.88+0.24*VR);}return Math.max(h,h1-0.55);};
+  lavaAt=(x,n)=>{const a=amt(x,n);if(a<=0)return 0;const h1=H1(x,n);return a*(rock(x,n,h1,false)-h1);};
+  // 腳踩的高度取附近幾點平均，走起來一階一階但不會卡住
+  H=(x,n)=>{const h1=H1(x,n),a=amt(x,n);if(a<=0)return h1;const q=0.34;let m=0;for(const [u,v] of [[0,0],[q,0],[-q,0],[0,q],[0,-q]])m+=rock(x+u,n+v,u||v?H1(x+u,n+v):h1,false);return h1+a*(m/5-h1);};
+  const OV=TR.map(p=>{let v=0;for(const l of LV)if(l.b.over)v=Math.max(v,sst01(l.s0+3,l.s0+11,p.s)*(1-sst01(l.s1-11,l.s1-3,p.s)));for(const Y of YAMA)v*=sst01(0.6,3.2,Y.sd(p.x,p.n));return v;});lavaOver=i=>OV[i];const OZ=TR.map(p=>LV.some(l=>p.s>l.s0-8&&p.s<l.s1+8));lavaZone=i=>OZ[i];
+  const mt=groundMat({vertexColors:true,flatShading:true},1,false,false,'lava'),c=new THREE.Color(),c1=new THREE.Color();
+  // 路上和路邊用細格子，再外面用粗格子
+  for(const [g,CH,dA,dB,dy] of [[0.19,130,-1,3.3,0],[0.46,72,3.0,99,-0.04]]){const cells=new Set(),RR=Math.min(dB,Math.max(...LV.map(l=>l.b.w)))+1;TR.forEach(p=>{for(const l of LV)if(p.s>=l.s0&&p.s<=l.s1)for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)cells.add(Math.floor((p.x+a*RR)/(g*CH))+','+Math.floor((p.n+b*RR)/(g*CH)));});
+    for(const key of cells){const [ci,cj]=key.split(',').map(Number),pos=[],col=[],gr=[],idx=[],W=CH+1,A=new Float32Array(W*W),AT=new Float32Array(W*W),AL=[],SK=8,ok=new Int32Array(W*W).fill(-1);let any=false;
+      for(let J=0;J<W;J+=SK)for(let I=0;I<W;I+=SK){const mx=(ci*CH+I+SK/2)*g,mn=(cj*CH+J+SK/2)*g,q=nearestTrail(mx,mn,2),rd=SK*g*0.75;if(q.i<0||q.d-rd>Math.min(dB,RR)||q.d+rd<dA)continue;
+        for(let j=J;j<Math.min(W,J+SK);j++)for(let i=I;i<Math.min(W,I+SK);i++){let v=amt((ci*CH+i)*g,(cj*CH+j)*g);if(v>0&&(LD<dA||LD>dB))v=0;const k=j*W+i;A[k]=v;AT[k]=LT;AL[k]=LL;if(v>0.02)any=true;}}if(!any)continue;
+      const vid=(i,j)=>{const k=j*W+i;if(ok[k]>=0)return ok[k];const I=ci*CH+i,J=cj*CH+j,x=I*g+(hs(I,J,1)-0.5)*g*0.5,n=J*g+(hs(I,J,2)-0.5)*g*0.5,h1=H1(x,n);let a=A[k];if(a>0){LT=AT[k];LL=AL[k];}else a=amt(x,n);let y=h1-0.12,ao=1;GR=1;if(a>0){y=h1+a*(rock(x,n,h1,dA<0)-h1)-(a<0.05?0.12:0)+dy;ao=AO;}
+        const b=LL||LV[0].b;c.setHex(b.col[0]).lerp(c1.setHex(b.col[1]),sst01(0.42,0.72,snoise(x*0.07,n*0.07)*0.7+snoise(x*0.5,n*0.5)*0.3)).multiplyScalar(ao);pos.push(x,y,-n);col.push(c.r,c.g,c.b);gr.push(GR);return ok[k]=pos.length/3-1;};
+      for(let j=0;j<CH;j++)for(let i=0;i<CH;i++){const k=j*W+i;if(Math.max(A[k],A[k+1],A[k+W],A[k+W+1])<0.02)continue;const a=vid(i,j),b=vid(i+1,j),d=vid(i,j+1),e=vid(i+1,j+1);if(hs(i,j,ci)<0.5)idx.push(a,b,e,a,e,d);else idx.push(a,b,d,b,e,d);}
+      if(!idx.length)continue;const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));ge.setAttribute('color',new THREE.Float32BufferAttribute(col,3));ge.setAttribute('gr',new THREE.Float32BufferAttribute(gr,1));ge.setIndex(idx);ge.computeVertexNormals();const ms=new THREE.Mesh(ge,mt);ms.name='lava';scene.add(ms);LVM.push({x:(ci+0.5)*g*CH,z:-(cj+0.5)*g*CH,near:0,far:dA<0?420:1100,im:ms});}}
+  // 岩塊底下的坡面往下沉，不會從裂縫穿出來
+  scene.traverse(o=>{if(o.name!=='cut')return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){const v=amt(a.getX(i),-a.getZ(i));if(v>0.15)a.setY(i,a.getY(i)-1.0*sst01(0.15,0.9,v));}a.needsUpdate=true;});}
 function kmToS(k){let lo=0,hi=TLEN;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(officialKm(m)<k)lo=m;else hi=m;}return lo;}
 function upSide(s){const p=trailAt(s),d=trailDir(s),px=-d.n,pn=d.x;return H(p.x+px*7,p.n+pn*7)>=H(p.x-px*7,p.n-pn*7)?1:-1;}
 for(const sb of (R.slabs||[])){const s0=kmToS(sb.k0),s1=kmToS(sb.k1),sm=(s0+s1)/2,sd=upSide(sm),L=sb.len||36,B=sb.bump||13,R0=sb.r0||2.2;
@@ -653,6 +696,7 @@ const TW=(R.trailWidth||0.84)/2,TSK=0.9,TCOL=R.trailColor||[0.5,0.48,0.44];
 {const raw=TR.map(p=>{const d=trailDir(p.s),px=-d.n,pn=d.x;let m=H(p.x,p.n);for(const k of[-1,1])m=Math.max(m,H(p.x+px*(TW+0.12)*k,p.n+pn*(TW+0.12)*k));return m+0.08;});
   const LVW=Math.round((R.rubble?4:12)/STEP);TR.forEach((p,i)=>{let a=0,c=0;for(let j=i-LVW;j<=i+LVW;j++)if(j>=0&&j<TR.length){a+=raw[j];c++;}p.lv=Math.max(a/c,raw[i]);});}
 if(R.shoreFlat)TR.forEach(p=>{const w=shoreAt(p.x,p.n,3);p.shore=w;if(w>0)p.lv+=(H(p.x,p.n)+0.02-p.lv)*w;});
+if(lavaOver)TR.forEach((p,i)=>{const v=p.ov=lavaOver(i);if(v>0)p.lv+=(H(p.x,p.n)-p.lv)*v;});
 function trailLevel(s){s=Math.max(0,Math.min(TLEN,s));const f=s/STEP,i=Math.min(TR.length-2,Math.floor(f)),u=f-i;return TR[i].lv+(TR[i+1].lv-TR[i].lv)*u;}
 const LANE0=R.crag&&R.crag.lane?(()=>{let q=0;TR.forEach((p,i)=>{if(p.h<R.crag.lane)q=i;});return q;})():1e9;
 const TWK=R.widths?R.widths.map(q=>[kmToS(q[0]),q[1]/2]):null,twS=s=>{if(!TWK)return TW;let j=0;while(j<TWK.length-2&&s>TWK[j+1][0])j++;const a=TWK[j],b=TWK[j+1];return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(s-a[0])/Math.max(1,b[0]-a[0])));};
@@ -676,7 +720,7 @@ if(LANE0<TR.length-2){const pos=[],col=[],idx=[],lane=[],tc=new THREE.Color(),s0
       const sl=Math.abs(oh-p.lv)/sk;tc.copy(terrainColor(oh,sl,ox,on));
       const row=[[ox,on,oh,tc.r,tc.g,tc.b],[p.x+px*(w+0.22)*k,p.n+pn*(w+0.22)*k,p.lv+(oh-p.lv)*(0.22/sk),...(SURF.length||R.rubble?[(TC[0]*v+tc.r)*0.44,(TC[1]*v+tc.g)*0.44,(TC[2]*v+tc.b)*0.42]:[0.3*v,0.27*v,0.2*v])],[p.x+px*w*k,p.n+pn*w*k,p.lv,TC[0]*v*warm,TC[1]*v*warm,TC[2]*v]];
       (k<0?row:row.reverse()).forEach(r=>{pos.push(r[0],r[2],-r[1]);col.push(r[3],r[4],r[5]);});}
-    if(i>0&&!(p.shore>0.4)){const a=(i-1)*6,b=i*6;for(let q=0;q<5;q++)idx.push(a+q,a+q+1,b+q,a+q+1,b+q+1,b+q);}});
+    if(i>0&&!(p.shore>0.4)&&!(p.ov>0.7)){const a=(i-1)*6,b=i*6;for(let q=0;q<5;q++)idx.push(a+q,a+q+1,b+q,a+q+1,b+q+1,b+q);}});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();if(R.rubble){const e=new Float32Array(pos.length/3);for(let i=0;i<e.length;i++)e[i]=[0,0.45,1,1,0.45,0][i%6];g.setAttribute('edge',new THREE.BufferAttribute(e,1));}
   const m=new THREE.Mesh(g,groundMat({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,side:THREE.DoubleSide},4,false,true));scene.add(m);}
 // 腳下高度：在步道上就踩在平的路面
@@ -997,7 +1041,7 @@ function cellMeshes(geo,mt,items,cell,far){const bins=new Map();for(const it of 
   const lo=geo.userData.lo,hiD=(geo.userData.hi||70)+cell*0.7;
   for(const L of bins.values()){let cx=0,cz=0;L.forEach(it=>{cx+=it.x;cz+=it.z;});cx/=L.length;cz/=L.length;const mk=g=>{const im=new THREE.InstancedMesh(g,mt,L.length);L.forEach((it,i)=>{im.setMatrixAt(i,it.m);im.setColorAt(i,it.c);});im.computeBoundingSphere();im.visible=false;if(g.userData.late)im.userData.late=true;forest.add(im);return im;};
     const im=mk(geo),md=geo.userData.mid;CELLS.push({im,x:cx,z:cz,near:0,far:md?md[1]+cell*0.7:lo?hiD:far+cell*0.7});if(md){const i3=mk(md[0]);i3.instanceMatrix=im.instanceMatrix;i3.instanceColor=im.instanceColor;CELLS.push({im:i3,x:cx,z:cz,near:md[1]+cell*0.7,far:hiD});}if(lo){const i2=mk(lo);i2.instanceMatrix=im.instanceMatrix;i2.instanceColor=im.instanceColor;CELLS.push({im:i2,x:cx,z:cz,near:hiD,far:far+cell*0.7});}}}
-function cullCells(){const x=camera.position.x,z=camera.position.z;for(const c of CELLS){const d=(c.x-x)**2+(c.z-z)**2;c.im.visible=d<c.far*c.far&&d>=c.near*c.near;if(c.im.userData.late)c.im.renderOrder=1+Math.sqrt(d)*0.001;}}
+function cullCells(){for(const c of LVM)c.im.visible=(c.x-camera.position.x)**2+(c.z-camera.position.z)**2<c.far*c.far;const x=camera.position.x,z=camera.position.z;for(const c of CELLS){const d=(c.x-x)**2+(c.z-z)**2;c.im.visible=d<c.far*c.far&&d>=c.near*c.near;if(c.im.userData.late)c.im.renderOrder=1+Math.sqrt(d)*0.001;}}
 // 箭竹：一叢細桿，葉子從腰部往上長、往外垂
 function bambooGeo(){const pos=[],col=[];seed=61;for(let i=0;i<7;i++){const a=rnd()*6.28,ox=(rnd()-0.5)*0.5,oz=(rnd()-0.5)*0.5,L=0.75+rnd()*0.35,ln=0.1+rnd()*0.22,dx=Math.cos(a),dz=Math.sin(a),px=-dz*0.012,pz=dx*0.012;
     pos.push(ox+px,0,oz+pz,ox-px,0,oz-pz,ox+dx*ln,L,oz+dz*ln);col.push(0.62,0.55,0.36,0.62,0.55,0.36,0.85,0.85,0.55);
@@ -1880,7 +1924,7 @@ function whereText(){const nt=nearestTrail(S.x,S.n,4);if(nt.i<0||nt.d>40)return 
 /* ===== 主迴圈 ===== */
 let last=performance.now(),saveT=0,hudT=0,wasNearSummit=false;const TRK={h:null};
 function syncTop(){const top=WPS[WPS.length-1];wasNearSummit=(top.x-S.x)**2+(top.n-S.n)**2<60*60;}
-const fwd=new THREE.Vector3();
+let LVH=null;const fwd=new THREE.Vector3();
 function step(dt){const px0=S.x,pn0=S.n;
   // 時間
   const gmin=dt*(input.ff?CONFIG.ffMul:S.clockMul)/60;S.min+=gmin;if(S.min>=1440){S.min-=1440;S.day=(S.day||0)+1;}
@@ -1888,17 +1932,18 @@ function step(dt){const px0=S.x,pn0=S.n;
   let mx=input.jx,my=input.jy;const k=input.keys;if(k.KeyW||k.ArrowUp)my=-1;if(k.KeyS||k.ArrowDown)my=1;if(k.KeyA||k.ArrowLeft)mx=-1;if(k.KeyD||k.ArrowRight)mx=1;
   const run=input.run||k.ShiftLeft;let spd=CONFIG.walkSpeed*(run?CONFIG.runMul:1);
   if(Math.hypot(mx,my)>0.15&&S.auto)setAuto(false);
+  const lvQ=lavaOver?nearestTrail(S.x,S.n,1):null,lvO=lvQ&&lvQ.i>=0&&lvQ.d<3?lavaOver(lvQ.i):0,lvZ=lvQ&&lvQ.i>=0&&lvQ.d<19&&lavaZone(lvQ.i);if(lvO>0)spd*=1-0.3*lvO;
   const h0=H(S.x,S.n);
   if(S.auto){const p0=trailAt(S.s),p1=trailAt(S.s+S.dir*3);const g=(H(p1.x,p1.n)-H(p0.x,p0.n))/3;spd*=Math.max(0.45,Math.min(1.25,1-g*1.6));
     S.s+=S.dir*spd*dt;if(S.s>=TLEN){S.s=TLEN;}if(S.s<=0){S.s=0;}const p=trailAt(S.s);S.x=p.x;S.n=p.n;
     if(performance.now()-input.lastLook>2500){const zl=TR[Math.min(TR.length-1,Math.round(S.s/STEP))].zz>0?8:22;const a=trailAt(S.s+S.dir*zl);const ty=Math.atan2(-(a.x-S.x),(a.n-S.n));let d=ty-S.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));S.yaw+=Math.max(-dt*2.2,Math.min(dt*2.2,d*Math.min(1,dt*1.6)));S.pitch+=(-0.04-S.pitch)*Math.min(1,dt*1.0);}}
   else if(Math.hypot(mx,my)>0.12){const fx=-Math.sin(S.yaw),fn=Math.cos(S.yaw),rx=Math.cos(S.yaw),rn=Math.sin(S.yaw);
     const vx=(fx*-my+rx*mx),vn=(fn*-my+rn*mx),l=Math.max(1,Math.hypot(vx,vn));let nx=S.x+vx/l*spd*dt,nn=S.n+vn/l*spd*dt;
-    const g=(H(nx,nn)-h0)/(spd*dt+1e-6);if(g>1.4){nx=S.x;nn=S.n;}else{const m=Math.max(0.4,Math.min(1.2,1-g*1.6));nx=S.x+(nx-S.x)*m;nn=S.n+(nn-S.n)*m;}
+    const qg=0.6/(spd*dt+1e-6),g=lvZ?(H(S.x+(nx-S.x)*qg,S.n+(nn-S.n)*qg)-h0)/0.6:(H(nx,nn)-h0)/(spd*dt+1e-6);if(g>(lvZ?2.6:1.4)){nx=S.x;nn=S.n;}else{const m=Math.max(0.4,Math.min(1.2,1-g*1.6));nx=S.x+(nx-S.x)*m;nn=S.n+(nn-S.n)*m;}
     S.x=Math.max(DET.x0+50,Math.min(detX1-50,nx));S.n=Math.max(DET.n0+50,Math.min(detN1-50,nn));}
   const moving=S.auto||Math.hypot(mx,my)>0.12;if(CELLS.length)cullCells();if(TURF){turfStep();TURFU.uTT.value+=dt;}
   // 相機
-  const h=S.auto?trailLevel(S.s):groundH(S.x,S.n),bob=moving?Math.sin(performance.now()*0.009)*0.05:0;
+  const hT=lvO>0.5?H(S.x,S.n):S.auto?trailLevel(S.s):groundH(S.x,S.n),h=LVH=lvZ&&LVH!=null&&Math.abs(LVH-hT)<2.5?LVH+(hT-LVH)*Math.min(1,dt*7):hT,bob=moving?Math.sin(performance.now()*0.009)*0.05:0;
   camera.position.set(S.x,h+CONFIG.eye+bob,-S.n);
   {const dd=Math.hypot(S.x-px0,S.n-pn0);if(dd>0.001&&dd<spd*dt*1.6+0.3){LOG.dist+=dd;const dh=TRK.h==null?0:h-TRK.h;if(dh>0&&dh<2)LOG.climb+=dh;}TRK.h=h;}camera.rotation.set(S.pitch,S.yaw,0);
   // 光與天空
