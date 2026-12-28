@@ -70,6 +70,11 @@ for lk in cfg.get('lakes',[]):  # 湖：多邊形內壓低成湖床，遊戲裡�
     for _ in range(3):
         B=(D+np.roll(D,1,0)+np.roll(D,-1,0)+np.roll(D,1,1)+np.roll(D,-1,1))/5;D[ring]=B[ring]
     D[inside]=np.minimum(D[inside],lk['level']-0.5);print('lake cells',int(inside.sum()))
+for sm in cfg.get('smooth_high',[]):  # 高處的緩坡（草原、寬稜）：濾掉高程資料的雜訊。[最低海拔, 漸變幾公尺, 半徑幾公尺]
+    h0,fade,sg=sm;k=int(3*sg/dx)+1;t=np.arange(-k,k+1)*dx;g=np.exp(-t*t/(2*sg*sg));g/=g.sum()
+    P=np.pad(D,k,mode='edge');P=np.apply_along_axis(lambda v:np.convolve(v,g,mode='valid'),1,P);P=np.apply_along_axis(lambda v:np.convolve(v,g,mode='valid'),0,P)
+    gy,gx=np.gradient(P,dx);sl=np.hypot(gx,gy);wt=np.clip((D-h0)/fade,0,1)*np.clip((0.95-sl)/0.35,0,1);D[:]=D*(1-wt)+P*wt
+    print('smooth_high',sm,'max change',round(float(np.abs((P-D)*1).max()),1))
 mn=float(D.min()); OFF=0
 if mn<0: OFF=-mn  # 低於海平面（極少見）
 print('detail',w,h,'far',FG['w'],FG['h'],'min',round(mn),'max',round(float(D.max())))
@@ -119,7 +124,7 @@ for key,tc in cfg['trails'].items():
         Q=P.copy(); Q[1:-1]=(P[:-2]+2*P[1:-1]+P[2:])/4; P=Q
     XY=P*dx+np.array([xa,na])
     seg=np.hypot(*np.diff(XY,axis=0).T); s=np.concatenate([[0],np.cumsum(seg)])
-    S=np.arange(0,s[-1],4.0); RX=np.interp(S,s,XY[:,0]); RN=np.interp(S,s,XY[:,1])
+    STP=float(tc.get("step",4)); S=np.arange(0,s[-1],STP); RX=np.interp(S,s,XY[:,0]); RN=np.interp(S,s,XY[:,1])
     print(key,'trail length m',round(s[-1]))
     wpout=[]; last=0
     for (name,lat,lon,k) in WP:
@@ -145,7 +150,7 @@ for key,tc in cfg['trails'].items():
             bb=best[m];upd=dm<bb;bb[upd]=dm[upd];best[m]=bb;zz=bz[m];zz[upd]=pz[a[upd]];bz[m]=zz
         wgt=np.clip((r1-best)/(r1-r0),0,1);D[:]=D*(1-wgt)+bz*wgt
         g=np.abs(np.diff(Zs[::5]))/20;print('  carve max grade',round(float(g.max()),2),'mean',round(float(g.mean()),2))
-    trails[key]={"trail":[[round(float(a),1),round(float(b),1)] for a,b in zip(RX,RN)],"waypoints":wpout}
+    trails[key]={**({"step":STP} if "step" in tc else {}),"trail":[[round(float(a),1),round(float(b),1)] for a,b in zip(RX,RN)],"waypoints":wpout}
 def gout(G,A):  # 每格 16 位元：高度範圍超過 6553 m（例如聖母峰一帶）就降成 0.2 m 或 0.5 m 精度
     A=np.maximum(A,-OFF); rng=float(A.max())+OFF; sc=10 if rng<6550 else (5 if rng<13100 else 2)
     o={"x0":G['x0'],"n0":G['n0'],"dx":G['dx'],"w":G['w'],"h":G['h'],"b64":base64.b64encode(np.clip(np.round((A+OFF)*sc),0,65535).astype('<u2').tobytes()).decode(),"off":OFF}
