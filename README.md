@@ -24,6 +24,6 @@
 
 ## 資料來源
 
-地形來自 AWS Open Data Terrain Tiles。嘉明湖的步道走向和湖岸輪廓 © OpenStreetMap 貢獻者（ODbL）。各路線的步道和里程來源寫在 `routes.js` 的 `credit`。
+地形來自 AWS Open Data Terrain Tiles。嘉明湖的步道走向和湖岸輪廓、合歡主峰與東峰的步道和公路走向 © OpenStreetMap 貢獻者（ODbL）。各路線的步道和里程來源寫在 `routes.js` 的 `credit`。
 
 遊戲路線和造型只供娛樂，不能當作實際登山的導航。
